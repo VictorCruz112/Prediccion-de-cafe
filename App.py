@@ -11,9 +11,10 @@ from email.mime.application import MIMEApplication
 import sys
 
 # ==========================================
-# CONFIGURACIÓN Y RUTAS (OPTIMIZADO PARA NUBE)
+# CONFIGURACIÓN Y RUTAS (RUTAS RELATIVAS)
 # ==========================================
-# Usamos rutas relativas para que funcione tanto en tu PC como en Streamlit Cloud
+# Esta ruta asume que tienes una carpeta llamada "Datasets" en el mismo lugar que este script.
+# Dentro de "Datasets" debe haber otra llamada "Dataset ampliado mundialmente".
 RUTA_BASE = os.path.join("Datasets", "Dataset ampliado mundialmente")
 ARCHIVOS = ["arabica_data_cleaned.csv", "robusta_data_cleaned.csv", "merged_data_cleaned.csv"]
 
@@ -23,31 +24,26 @@ ARCHIVOS = ["arabica_data_cleaned.csv", "robusta_data_cleaned.csv", "merged_data
 def conectar_db():
     conn = sqlite3.connect('coffeecore_registro.db')
     cursor = conn.cursor()
+    
+    # Creamos la tabla con las nuevas columnas necesarias
     cursor.execute('''
         CREATE TABLE IF NOT EXISTS registros_ia (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             usuario TEXT,
+            email TEXT,
             empresa TEXT,
             pais TEXT,
             perfil TEXT,
             puntaje_ia REAL,
+            datos_tecnicos TEXT,
             fecha TEXT
         )
     ''')
-    
-    cursor.execute("PRAGMA table_info(registros_ia)")
-    columnas = [info[1] for info in cursor.fetchall()]
-    
-    if 'email' not in columnas:
-        cursor.execute("ALTER TABLE registros_ia ADD COLUMN email TEXT")
-    if 'datos_tecnicos' not in columnas:
-        cursor.execute("ALTER TABLE registros_ia ADD COLUMN datos_tecnicos TEXT")
-        
     conn.commit()
     return conn
 
 def enviar_correo(destinatario, nombre_archivo, contenido_pdf):
-    # NOTA: En la nube de Streamlit, usa st.secrets para mayor seguridad
+    # ATENCIÓN: Necesitas una contraseña de aplicación de Gmail para esto.
     remitente = "tu_correo@gmail.com" 
     password = "tu_password_de_aplicacion" 
     
@@ -216,6 +212,7 @@ def main():
 
             pdf_bytes = pdf.output(dest='S').encode('latin-1')
 
+            # Entrega doble
             enviar_correo(u['email'], f"Reporte_{u['nombre']}.pdf", pdf_bytes)
             st.success("¡Análisis completado! Reporte enviado al correo y disponible para descarga.")
             st.download_button("📥 Descargar Reporte (PDF)", pdf_bytes, f"Reporte_{u['nombre']}.pdf", "application/pdf")
@@ -225,6 +222,9 @@ def main():
         df_p = df_global[df_global['Country.of.Origin'] == u['pais']].head(10)
         st.dataframe(df_p[['Farm.Name', 'Variety', 'Total.Cup.Points', 'Verificacion']])
 
+# ==========================================
+# EJECUCIÓN DIRECTA (VÁLIDO PARA VS CODE Y NUBE)
+# ==========================================
 if __name__ == "__main__":
     if st.runtime.exists(): main()
     else:
